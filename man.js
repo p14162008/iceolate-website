@@ -95,12 +95,12 @@ void main(){ vec2 w=BIG.xy+vec2(uv.x,1.-uv.y)*BIG.zw; float t=uTm, h=(2050.-w.y)
  float r1=1.-abs(n3(vec3(q*vec2(2.6,1.5),t*.3))*2.-1.), r2=1.-abs(n3(vec3(q*vec2(5.6,2.6)+3.,t*.4))*2.-1.); float fold=pow(r1,5.5)*.62*smoothstep(.30,.70,n)+pow(r2,8.)*.30; float edge=pow(d*(1.-d)*4.,2.5);
  o=vec4(d,(edge*.34*smoothstep(.35,.7,n)+fold*d)*smoothstep(0.,.5,h),0.,1.); }`;
   const VSY = `#version 300 es
-precision highp float; in vec2 a; uniform mat4 uVP; uniform vec3 uAt,uRt; uniform float uH,uFront; out vec2 uv,w; ${BIG} void main(){ uv=a*.5+.5; w=BIG.xy+vec2(uv.x,1.-uv.y)*BIG.zw; float k=uH/2010.; gl_Position=uVP*vec4(uAt+uRt*(w.x-600.)*k+vec3(0.,1.,0.)*(2028.-w.y)*k+normalize(cross(uRt,vec3(0.,1.,0.)))*(uFront>.5?-.06:.05),1.); }`;
+precision highp float; in vec2 a; uniform mat4 uVP; uniform vec3 uAt,uRt; uniform float uH,uFront; uniform vec4 uRect; out vec2 uv,w; ${BIG} void main(){ vec2 c=a*.5+.5; w=mix(uRect.xy,uRect.zw,vec2(c.x,1.-c.y)); uv=(w-BIG.xy)/BIG.zw; uv.y=1.-uv.y; float k=uH/2010.; gl_Position=uVP*vec4(uAt+uRt*(w.x-600.)*k+vec3(0.,1.,0.)*(2028.-w.y)*k+normalize(cross(uRt,vec3(0.,1.,0.)))*(uFront>.5?-.06:.05),1.); }`;
   const FSY = `#version 300 es
-precision highp float; in vec2 uv,w; out vec4 o; uniform sampler2D uBig; uniform float uTm,uPow,uZap,uFront,uGust,uHot,uBurst,uCol;
+precision highp float; in vec2 uv,w; out vec4 o; uniform sampler2D uBig; uniform float uTm,uPow,uFront,uGust,uHot,uCol; uniform vec2 uArc[4];
 float h1(float n){ return fract(sin(n*127.1+3.7)*43758.5453); } vec4 h4(float n){ return fract(sin(vec4(n*12.9898,n*78.233,n*37.719,n*93.17)+2.3)*43758.5453); } float n1(float x){ float i=floor(x); return mix(h1(i),h1(i+1.),x-i)-.5; }
 // one stroke of lightning. It lives for an eighth of a second, jumps to a new shape while it lives, and has a branch
-float arc(float i){ float t=uTm*2.6+i*.371, n=floor(t), f=(t-n)/2.6; vec4 h=h4(n*7.+i*31.+1.); if(h.x>uZap||f>.17) return 0.; float re=floor(f*38.); vec4 g=h4(n*11.+i*17.+5.); float sd=h.y<.5?-1.:1.; vec2 A=vec2(600.+sd*(130.+190.*h.z),1650.-1450.*h.w); float an=-1.57+sd*(.15+1.05*g.x), L=420.+820.*g.y; vec2 u=vec2(cos(an),sin(an)), r=w-A; float s=dot(r,u)/L, d=dot(r,vec2(-u.y,u.x)); if(s<-.05||s>1.05||abs(d)>420.) return 0.; float z=n*3.1+i*9.+re*1.7;
+float arc(float i,vec2 A0){ float n=A0.x, f=A0.y; if(f<0.) return 0.; vec4 h=h4(n*7.+i*31.+1.); float re=floor(f*38.); vec4 g=h4(n*11.+i*17.+5.); float sd=h.y<.5?-1.:1.; vec2 A=vec2(600.+sd*(130.+190.*h.z),1650.-1450.*h.w); float an=-1.57+sd*(.15+1.05*g.x), L=420.+820.*g.y; vec2 u=vec2(cos(an),sin(an)), r=w-A; float s=dot(r,u)/L, d=dot(r,vec2(-u.y,u.x)); if(s<-.05||s>1.05||abs(d)>420.) return 0.; float z=n*3.1+i*9.+re*1.7;
  float win=sqrt(max(s*(1.-s)*4.,0.)), pa=(n1(s*5.+z)*230.+n1(s*13.+z*2.)*95.+n1(s*34.+z)*34.)*min(win,1.); float D=abs(d-pa); float v=(exp(-D*.30)*1.9+exp(-D*.035)*.20)*smoothstep(1.02,.75,s)*smoothstep(-.02,.05,s);
  float b0=.25+.3*g.z, bs=(s-b0)/.38; if(bs>0.&&bs<1.){ float p0=(n1(b0*5.+z)*230.+n1(b0*13.+z*2.)*95.)*min(sqrt(b0*(1.-b0)*4.),1.); float pb=p0+(g.w<.5?-1.:1.)*bs*210.+n1(bs*9.+z)*70.*bs; float E=abs(d-pb); v+=(exp(-E*.42)*1.1+exp(-E*.05)*.08)*(1.-bs); }
  return v*exp(-f*9.)*(re==1.||re==3.?.45:1.); }
@@ -108,8 +108,8 @@ float arc(float i){ float t=uTm*2.6+i*.371, n=floor(t), f=(t-n)/2.6; vec4 h=h4(n
 float spark(vec2 c,float sp,float i){ vec2 q=vec2(w.x+42.*sin(w.y*.004+uTm*1.3+i),w.y+uTm*sp); vec2 id=floor(q/c), f=fract(q/c); vec4 h=h4(id.x*3.17+id.y*57.3+i*11.); if(h.x>.30) return 0.; vec2 d=(f-vec2(.25+.5*h.y,.25+.5*h.z))*c; float z=mix(3.2,7.5,h.w*h.w); d.y/=2.6; return smoothstep(z,z*.15,length(d))*(.45+.55*sin(uTm*(9.+9.*h.y)+h.z*40.)); }
 void main(){ float h=(2050.-w.y)/2050.; float x=abs(w.x-620.-60.*uGust*h); vec3 c=vec3(0.); float al=0.;
  if(uFront<.5){ vec2 b=texture(uBig,uv).rg; float p=clamp(uPow,0.,1.3); al=b.x*(.50+.40*min(p,1.))*min(p*2.6,1.); c+=b.y*mix(vec3(.004,.022,.120),vec3(.008,.085,.420),min(p,1.))*min(p*2.,1.3); }
- float zone=smoothstep(760.,140.,x)*smoothstep(-.02,.15,h)*smoothstep(uFront<.5?1.95:1.05,.35,h); float sp=zone*uHot*(uFront<.5?spark(vec2(78.,150.),620.,1.)+spark(vec2(130.,230.),930.,2.):spark(vec2(190.,330.),760.,3.)*.8); c+=sp*vec3(.45,1.25,2.1);
- if(uZap>.01){ float a=uFront<.5?arc(1.)+arc(2.)+arc(3.):arc(4.); c+=min(a,2.2)*vec3(.30,.95,1.75); }
+ float sp=0., zone=smoothstep(760.,140.,x)*smoothstep(-.02,.15,h)*smoothstep(uFront<.5?1.95:1.05,.35,h); if(zone*uHot>.01) sp=zone*uHot*(uFront<.5?spark(vec2(78.,150.),620.,1.)+spark(vec2(130.,230.),930.,2.):spark(vec2(190.,330.),760.,3.)*.8); c+=sp*vec3(.45,1.25,2.1);
+ if(uArc[0].y>=0.||uArc[1].y>=0.||uArc[2].y>=0.||uArc[3].y>=0.){ float a=uFront<.5?arc(1.,uArc[0])+arc(2.,uArc[1])+arc(3.,uArc[2]):arc(4.,uArc[3]); c+=min(a,2.2)*vec3(.30,.95,1.75); }
 
  // and for a third of a second, when it breaks loose, all of it goes straight up
  if(uFront<.5&&uCol>.004){ float wob=n1(w.y*.006+uTm*21.)*60.+n1(w.y*.021+uTm*33.)*26., X=abs(w.x-612.+wob), wd=mix(330.,95.,uCol)*(.55+.45*smoothstep(-.1,.5,h)); float st=.55+.9*(n1(w.x*.045+floor(uTm*24.)*7.)+.5)*(n1(w.x*.012+w.y*.0016+uTm*9.)+.5)*1.6; float pl=exp(-pow(X/wd,1.6))*st, co=exp(-X/(26.+40.*uCol)); float top=smoothstep(3.25,1.7,h)*smoothstep(-.12,.10,h); c+=uCol*top*(pl*vec3(.02,.24,.95)+co*vec3(.42,1.05,1.7)*.75); }
