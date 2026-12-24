@@ -20,7 +20,7 @@ void main(){ vec2 p=a; float t=uTm, g=uGust; float hi=step(.5,m.x), s=hi>.5?m.x*
   const FSM = (NOISE, ENV, live) => `#version 300 es
 precision highp float; in vec2 uv,px; in float cloth; out vec4 o; uniform sampler2D uImg; uniform float uTm,uAura,uFig,uGlow,uEye;` + ENV + (live ? `
 uniform sampler2D uImg2; uniform float uMix;
-vec4 plate(sampler2D s,vec2 p){ if(p.x<.004||p.x>.996||p.y<.004||p.y>.996) return vec4(0.); vec2 q=vec2(p.x*.5,p.y); float a=smoothstep(.03,.97,texture(s,q+vec2(.5,0.)).r); return vec4(texture(s,q).rgb*a,a); }
+vec4 plate(sampler2D s,vec2 p){ if(p.x<.004||p.x>.996||p.y<.004||p.y>.996) return vec4(0.); vec2 q=vec2(p.x*.5,p.y); float a=smoothstep(.10,.97,texture(s,q+vec2(.5,0.)).r); return vec4(texture(s,q).rgb*a,a); }
 vec4 pic(vec2 p){ vec4 a=plate(uImg,p); if(uMix>0.) a=mix(a,plate(uImg2,p),uMix); return a; }` : `
 vec4 pic(vec2 p){ return texture(uImg,p); }`) + `
 // the picture is graded at the very end; this undoes that beforehand, so the painting comes out as it was painted
@@ -107,7 +107,7 @@ precision highp float; in vec2 uv; out vec4 o; void main(){ vec2 cell=floor(uv*2
  vec2 d0=q/max(r,1e-3); vec2 u=d0*pow(r,.62)*3.6; vec2 n=floor(u), f=fract(u), mg=vec2(0.), mr=vec2(0.); float md=8.; for(int j=-1;j<2;j++) for(int i=-1;i<2;i++){ vec2 g=vec2(float(i),float(j)), v=g+h2((n+g))-f; float d=dot(v,v); if(d<md){ md=d; mr=v; mg=g; } } md=8.; vec2 nr=vec2(1.,0.); for(int j=-2;j<3;j++) for(int i=-2;i<3;i++){ vec2 g=mg+vec2(float(i),float(j)), v=g+h2((n+g))-f; if(dot(mr-v,mr-v)>1e-4){ float d=dot(.5*(mr+v),normalize(v-mr)); if(d<md){ md=d; nr=normalize(v-mr); } } }
  float radial=abs(dot(vec2(-nr.y,nr.x),d0)); float keep=smoothstep(.45,.85,radial)+.45*step(.62,h2((n+mg+7.)).x); float w=mix(.055,.020,r); float m=smoothstep(w,0.,md)*keep; float fc=.05*step(.55,h2((n+mg)).y)*smoothstep(.9,.2,r); float edge=smoothstep(1.,.30,r+.35*(h2((n+mg)).x-.5)); o=vec4(clamp((m*.95+fc)*edge,0.,1.)); }`;
   const FSK = `#version 300 es
-precision highp float; in vec2 q; in vec2 k; in float sd; out vec4 o; uniform sampler2D uCrk; void main(){ float r=length(q); if(r>1.) discard; vec2 c=vec2(mod(sd,2.),mod(floor(sd*.5),2.)); float m=texture(uCrk,(c+.5+q*.49)*.5).r; float open=smoothstep(k.x*1.02,k.x*.7,r); float g=(m*open+exp(-r*15.)*.9+exp(-r*3.)*.055)*k.y; o=vec4(vec3(.24,.52,.74)*g,clamp(g*.6,0.,1.)); }`;
+precision highp float; in vec2 q; in vec2 k; in float sd; out vec4 o; uniform sampler2D uCrk; void main(){ float r=length(q); if(r>1.) discard; float n=floor(sd+.5); vec2 c=vec2(mod(n,2.),mod(floor(n*.5),2.)); float m=texture(uCrk,(c+.5+q*.49)*.5).r; float open=smoothstep(k.x*1.02,k.x*.7,r); float g=(m*open+exp(-r*15.)*.9+exp(-r*3.)*.055)*k.y; o=vec4(vec3(.24,.52,.74)*g,clamp(g*.6,0.,1.)); }`;
   // what is left of it: dust that hangs, turns and catches the light
   const VSD = `#version 300 es
 precision highp float; layout(location=0) in vec2 c; layout(location=1) in vec4 a; uniform mat4 uVP; uniform vec3 uCam; uniform vec2 uRes; ${SPEAR} out vec2 q; out float k; flat out float rr;
