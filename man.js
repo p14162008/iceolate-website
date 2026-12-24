@@ -19,9 +19,11 @@ void main(){ vec2 p=a; float t=uTm, g=uGust; float hi=step(.5,m.x), s=hi>.5?m.x*
  uv=vec2(a.x/1664.,a.y/2080.); px=a; cloth=max(s,c); float k=uH/2010.; vec3 P=uAt+uRt*(p.x-600.)*k+vec3(0.,1.,0.)*(2028.-p.y)*k; gl_Position=uVP*vec4(P,1.); }`;
   const FSM = (NOISE, ENV, live) => `#version 300 es
 precision highp float; in vec2 uv,px; in float cloth; out vec4 o; uniform sampler2D uImg; uniform float uTm,uAura,uFig,uGlow,uEye;` + ENV + (live ? `
-uniform sampler2D uImg2; uniform float uMix;
+uniform sampler2D uImg2,uHead,uHead2; uniform float uMix,uHk,uHm;
 vec4 plate(sampler2D s,vec2 p){ if(p.x<.004||p.x>.996||p.y<.004||p.y>.996) return vec4(0.); vec2 q=vec2(p.x*.5,p.y); float a=smoothstep(.10,.97,texture(s,q+vec2(.5,0.)).r); return vec4(texture(s,q).rgb*a,a); }
-vec4 pic(vec2 p){ vec4 a=plate(uImg,p); if(uMix>0.) a=mix(a,plate(uImg2,p),uMix); return a; }` : `
+// his head alone, from the clips in which he turns it (art/head.py). It is laid over one unbroken film of the rest of him and joined where the scarf wraps his neck, which never moves
+vec4 crown(sampler2D s,vec2 h){ float a=smoothstep(.10,.97,texture(s,vec2(h.x*.5+.5,h.y)).r); return vec4(texture(s,vec2(h.x*.5,h.y)).rgb*a,a); }
+vec4 pic(vec2 p){ vec4 a=plate(uImg,p); if(uMix>0.) a=mix(a,plate(uImg2,p),uMix); if(uHk>0.){ vec2 x=p*vec2(1288.,1608.), h=(x-vec2(300.,24.))/vec2(352.,256.); if(h.x>.006&&h.x<.994&&h.y>.006&&h.y<.994){ float low=mix(230.,250.,smoothstep(525.,575.,x.x)); float m=(1.-smoothstep(low,low+24.,x.y))*smoothstep(303.,322.,x.x)*(1.-smoothstep(630.,648.,x.x))*smoothstep(26.,34.,x.y)*uHk; if(m>0.){ vec4 b=crown(uHead,h); if(uHm>0.) b=mix(b,crown(uHead2,h),uHm); a=mix(a,b,m); } } } return a; }` : `
 vec4 pic(vec2 p){ return texture(uImg,p); }`) + `
 // the picture is graded at the very end; this undoes that beforehand, so the painting comes out as it was painted
 vec3 back(vec3 y){ y=clamp(y,0.,.955); vec3 s=y; for(int i=0;i<3;i++){ vec3 f=.45*s+.55*s*s*(3.-2.*s)-y, d=.45+3.3*s*(1.-s); s-=f/d; } s=pow(clamp(s,0.,1.),vec3(2.2)); s=min(s,vec3(.90)); vec3 A=2.43*s-2.51,B=.59*s-.03,C=.14*s; vec3 x=(-B-sqrt(max(B*B-4.*A*C,0.)))/(2.*A); return (max(x,0.)+.0016)/1.18; }
