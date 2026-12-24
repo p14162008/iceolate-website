@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Iceolate Interactive</title>
+<meta name="description" content="Iceolate Interactive makes games.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#040814">
+<link rel="canonical" href="https://iceolateinteractive.com/"><link rel="apple-touch-icon" href="touch.png">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Iceolate Interactive"><meta property="og:url" content="https://iceolateinteractive.com/"><meta property="og:title" content="Iceolate Interactive"><meta property="og:description" content="A game studio at the top of a very cold mountain. First out of the ice: BAIT."><meta property="og:image" content="https://iceolateinteractive.com/share.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="A lone figure in a long black coat at the top of an ice mountain, inside a ring of light"><meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icon.svg">
+<style>
+/* Void, ice and one warm thing: you. Jost, because its O is a true circle and its A comes to a point, like the name. */
+@font-face{font-family:Jost;src:url(jost.woff2) format("woff2");font-weight:100 900;font-display:swap}
+:root{color-scheme:dark;--void:#040814;--ice:#7fd6ff;--breath:#d6f4ff;--snow:#f5fbff;--dim:#a9c4de;--g:max(5vw,20px,env(safe-area-inset-left,0px))}
+*{box-sizing:border-box;min-width:0}
+html{background:var(--void);scroll-behavior:smooth}
+body{margin:0;color:var(--snow);font:400 18px/1.5 Jost,"Century Gothic",Futura,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+h1,h2{margin:0;font-weight:300;font-size:clamp(38px,6.2vw,84px);line-height:1.02;letter-spacing:-.022em;text-wrap:balance}
+p{margin:18px 0 0;max-width:34ch;color:var(--breath);font-size:clamp(18px,1.5vw,21px)}
+a{color:inherit}
+button{font:500 17px/1 Jost,"Century Gothic",Futura,sans-serif;color:var(--snow);background:none;border:0;padding:0 4px;min-height:44px;cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:2px solid var(--ice);outline-offset:4px;border-radius:3px}
+#sky,#pic{position:fixed;inset:0;width:100%;height:100%;display:block}
+#pic{object-fit:cover;opacity:.75;transition:opacity 1s}
+.live #pic{opacity:0}
+#shade{--a:.15;--b:.5;position:fixed;inset:0;pointer-events:none;background:linear-gradient(rgba(4,8,20,.55),transparent 110px),linear-gradient(transparent 40%,rgba(4,8,20,var(--b)) 84%),rgba(4,8,20,var(--a))}
+#warm{position:fixed;left:0;top:0;width:520px;height:520px;margin:-260px;border-radius:50%;pointer-events:none;background:radial-gradient(closest-side,rgba(255,158,84,.17),rgba(255,140,60,.05) 45%,transparent);opacity:0;transition:opacity .5s;z-index:1}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<img id="pic" src="peak.jpg" alt=""><canvas id="sky" aria-hidden="true"></canvas><div id="shade" aria-hidden="true"></div><div id="warm" aria-hidden="true"></div>
+
+<style>
+header{position:fixed;z-index:5;left:0;right:0;top:0;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:calc(14px + env(safe-area-inset-top,0px)) var(--g) 14px;pointer-events:none}
+header>*{pointer-events:auto}
+header a{display:flex;align-items:center;min-height:44px}
+header svg{width:148px;height:auto;display:block}
+header nav{display:flex;gap:22px;align-items:center}
+header nav a{text-decoration:none;font-weight:500;font-size:17px;padding:0 4px}
+header nav a:hover,header button:hover{color:var(--ice)}
+#way{position:fixed;z-index:4;right:max(14px,calc(var(--g) * .42));top:22vh;height:56vh;width:14px;pointer-events:none}
+#way::before{content:"";position:absolute;left:6.5px;top:0;bottom:0;width:1px;background:linear-gradient(rgba(127,214,255,.75),rgba(127,214,255,.12))}
+#way svg{position:absolute;left:1px;width:12px;height:52px;margin-top:-52px;overflow:visible}
+main{position:relative;z-index:2;pointer-events:none}
+main a,main button,main .ice{pointer-events:auto}
+section{min-height:150vh;display:flex;align-items:center;padding:110px var(--g)}
+section>div{max-width:min(620px,86%)}
+#storm{min-height:100vh;min-height:100svh}
+#storm>div{padding-top:6vh}h1,h2,p{text-shadow:0 0 28px rgba(4,8,20,.55)}
+.hold{min-height:210vh;align-items:flex-start}
+.hold>div{position:sticky;top:34vh}
+@media(max-width:760px){section{align-items:flex-end;padding-bottom:13vh}section>div{max-width:88%}.hold{align-items:flex-start}.hold>div{top:auto;position:sticky;top:62vh}header svg{width:124px}header nav{gap:14px}}
+</style>
+<header>
+  <a href="#storm" aria-label="Iceolate Interactive, back to the bottom"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="-4 -8 836 116"><g fill="#F5FBFF"><circle cx="10" cy="8.4" r="10.4"/><path d="M0 25.6L20 25.6L18.4 100L11.7 100L10 62.8L8.3 100L1.6 100Z"/></g><path class="C" d="M139.24 84.12A52 52 0 1 1 139.24 15.88L121.82 26.6A32 32 0 1 0 121.82 73.4Z" fill="#F5FBFF"/><path class="E" d="M169 0L253 0L243.5 20L189 20L189 40L238 40L228.5 60L189 60L189 80L253 80L243.5 100L169 100Z" fill="#F5FBFF"/><path fill-rule="evenodd" d="M280 50a52 52 0 1 1 104 0a52 52 0 1 1 -104 0ZM300 50a32 32 0 1 0 64 0a32 32 0 1 0 -64 0Z" fill="#7FD6FF"/><path class="L" d="M411 0L431 0L431 80L487 80L477.5 100L411 100Z" fill="#F5FBFF"/><path d="M556 -5L549.7 34L560.7 58L552.7 100L497 100Z" fill="#F5FBFF"/><path d="M556 -5L615 100L557.3 100L565.3 58L554.3 34Z" fill="#9FDFFF"/><path class="T" d="M632.5 0L715 0L705.5 20L679 20L679 100L659 100L659 20L623 20Z" fill="#F5FBFF"/><path class="E" d="M742 0L826 0L816.5 20L762 20L762 40L811 40L801.5 60L762 60L762 80L826 80L816.5 100L742 100Z" fill="#F5FBFF"/></svg></a>
+  <nav><a href="#bait">BAIT</a><button id="snd" aria-pressed="false">Sound off</button></nav>
+</header>
+<div id="way" aria-hidden="true"><svg viewBox="0 0 20 100" fill="#F5FBFF"><circle cx="10" cy="8.4" r="10.4"/><path d="M0 25.6L20 25.6L18.4 100L11.7 100L10 62.8L8.3 100L1.6 100Z"/></svg></div>
+
+<main>
+<section id="storm" data-k><div><h1>It’s loud down here.</h1><p>Iceolate Interactive makes games. Scroll to climb out of the noise.</p></div></section>
+<section id="climb" data-k><div><h2>Most people turn back about now.</h2></div></section>
+<section id="clouds" data-k><div><h2>Then the wind stops.</h2></div></section>
+<section id="alone" data-k class="hold"><div><h2>And there’s nobody else.</h2><p>No crowd. No noise. Nothing close enough to touch you. This is where we make things.</p></div></section>
+
+<style>
+#ring{min-height:200vh;padding-block:0;justify-content:center;align-items:flex-start}
+#ring>div{position:sticky;top:0;height:100vh;height:100svh;max-width:none;width:100%;display:grid;align-content:end;justify-items:center;padding-bottom:9vh;text-align:center}
+#ring svg{width:min(560px,78vw);height:auto;display:block;filter:drop-shadow(0 0 22px rgba(4,8,20,.9))}
+#ring p{max-width:42ch;text-wrap:balance;text-shadow:0 0 18px var(--void),0 0 6px var(--void)}
+.live #ring .in{opacity:0;transition:opacity .25s}
+.live.lit #ring .in{opacity:1;transition:opacity 1.1s .75s}
+</style>
+<section id="ring" data-k><div><div class="in"><h2 style="font-size:0;line-height:0">Iceolate Interactive<svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="-10 -14 846 184"><g fill="#F5FBFF"><circle cx="10" cy="8.4" r="10.4"/><path d="M0 25.6L20 25.6L18.4 100L11.7 100L10 62.8L8.3 100L1.6 100Z"/></g><path class="C" d="M139.24 84.12A52 52 0 1 1 139.24 15.88L121.82 26.6A32 32 0 1 0 121.82 73.4Z" fill="#F5FBFF"/><path class="E" d="M169 0L253 0L243.5 20L189 20L189 40L238 40L228.5 60L189 60L189 80L253 80L243.5 100L169 100Z" fill="#F5FBFF"/><path fill-rule="evenodd" d="M280 50a52 52 0 1 1 104 0a52 52 0 1 1 -104 0ZM300 50a32 32 0 1 0 64 0a32 32 0 1 0 -64 0Z" fill="#7FD6FF"/><path class="L" d="M411 0L431 0L431 80L487 80L477.5 100L411 100Z" fill="#F5FBFF"/><path d="M556 -5L549.7 34L560.7 58L552.7 100L497 100Z" fill="#D6F4FF"/><path d="M556 -5L615 100L557.3 100L565.3 58L554.3 34Z" fill="#6CC6FF"/><path class="T" d="M632.5 0L715 0L705.5 20L679 20L679 100L659 100L659 20L623 20Z" fill="#F5FBFF"/><path class="E" d="M742 0L826 0L816.5 20L762 20L762 40L811 40L801.5 60L762 60L762 80L826 80L816.5 100L742 100Z" fill="#F5FBFF"/><g fill="#7FD6FF" transform="translate(136.06 138) scale(0.21)"><path fill-rule="evenodd" d="M0 0L15 0L15 100L0 100Z"/><path fill-rule="evenodd" d="M195.95 0L211.95 0L266.95 72L266.95 0L281.95 0L281.95 100L265.95 100L210.95 28L210.95 100L195.95 100Z"/><path fill-rule="evenodd" d="M462.9 0L550.9 0L550.9 15L514.4 15L514.4 100L499.4 100L499.4 15L462.9 15Z"/><path fill-rule="evenodd" d="M731.86 0L807.86 0L807.86 15L746.86 15L746.86 42.5L799.86 42.5L799.86 57.5L746.86 57.5L746.86 85L807.86 85L807.86 100L731.86 100Z"/><path fill-rule="evenodd" d="M988.81 0H1038.81A32 32 0 0 1 1046.81 63L1072.81 100H1054.81L1030.81 64H1003.81V100H988.81ZM1003.81 15V49H1038.81A17 17 0 0 0 1038.81 15Z"/><path fill-rule="evenodd" d="M1297.76 0L1313.76 0L1357.76 100L1341.26 100L1305.76 18L1270.26 100L1253.76 100Z"/><path fill-rule="evenodd" d="M1627.61 84.13A51 51 0 1 1 1627.61 15.87L1616.47 25.91A36 36 0 1 0 1616.47 74.09Z"/><path fill-rule="evenodd" d="M1811.67 0L1899.67 0L1899.67 15L1863.17 15L1863.17 100L1848.17 100L1848.17 15L1811.67 15Z"/><path fill-rule="evenodd" d="M2080.62 0L2095.62 0L2095.62 100L2080.62 100Z"/><path fill-rule="evenodd" d="M2276.57 0L2293.07 0L2328.57 82L2364.07 0L2380.57 0L2336.57 100L2320.57 100Z"/><path fill-rule="evenodd" d="M2561.52 0L2637.52 0L2637.52 15L2576.52 15L2576.52 42.5L2629.52 42.5L2629.52 57.5L2576.52 57.5L2576.52 85L2637.52 85L2637.52 100L2561.52 100Z"/></g></svg></h2></div><p class="in">Take away everything that isn’t the game, and see what’s left standing.</p></div></section>
+
+<style>
+#bait{scroll-margin-top:-15vh;min-height:130vh;padding-block:120px;justify-content:center}
+#bait>div{max-width:1180px;width:100%;display:grid;grid-template-columns:minmax(0,1.75fr) minmax(0,1fr);gap:clamp(24px,4vw,64px);align-items:center}
+.ice{position:relative;aspect-ratio:16/9;clip-path:polygon(0 9%,5% 0,71% 2%,100% 0,98.5% 58%,100% 92%,93% 100%,38% 98%,3% 100%,1.5% 46%);background:#1b1440;touch-action:pan-y;cursor:grab}
+.ice img,.ice canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+#bait h2{font-size:clamp(34px,4.2vw,58px)}
+#melt{margin-top:22px;border:1px solid rgba(127,214,255,.55);padding:0 22px;min-height:48px;border-radius:2px}
+#melt:hover{background:rgba(127,214,255,.14)}
+@media(max-width:860px){#bait>div{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section id="bait" data-k><div>
+  <div class="ice" id="block"><img src="bait.jpg" alt="BAIT: two cartoon mice in a dark house at night, lit by a torch, next to a basket of wool"><canvas id="frost" aria-hidden="true"></canvas></div>
+  <div><h2>First out of the ice is BAIT.</h2><p>A dark house, a night of stealing cheese with your friends, and somebody among you setting the traps. Trust gets expensive.</p><button id="melt">Melt the ice</button></div>
+</div></section>
+
+<style>
+#end{min-height:120vh;align-items:flex-end;padding-bottom:0}
+#end>div{max-width:none;width:100%}
+#end h2{max-width:12ch}
+.row{display:flex;flex-wrap:wrap;gap:12px;margin-top:28px}
+.row button{border:1px solid rgba(127,214,255,.55);padding:0 22px;min-height:48px;border-radius:2px}
+.row button:first-child{background:var(--breath);color:var(--void);border-color:var(--breath)}
+.row button:hover{background:rgba(127,214,255,.2)}.row button:first-child:hover{background:var(--snow)}
+footer{display:flex;flex-wrap:wrap;gap:8px 28px;justify-content:space-between;margin-top:18vh;padding:22px 0 calc(24px + env(safe-area-inset-bottom,0px));color:var(--dim);font-size:16px}
+#film{position:fixed;inset:0;z-index:20;background:var(--void);border:0;margin:0;padding:0;width:100%;height:100%;max-width:none;max-height:none;overflow:hidden}
+#film canvas{width:100%;height:100%;display:block}
+#skip{position:absolute;right:var(--g);bottom:calc(20px + env(safe-area-inset-bottom,0px));color:var(--dim)}
+</style>
+<section id="end" data-k><div><h2>Nothing reaches you up here.</h2><p id="try">Go on, try. Click or tap anywhere.</p><div class="row"><button id="play">Play the intro</button><button id="throw">Throw some ice</button><button id="again">Climb it again</button></div>
+<footer><span>© 2026 Iceolate Interactive</span><span>Made in Canada, somewhere cold.</span></footer></div></section>
+</main>
+<dialog id="film" aria-label="The Iceolate intro"><canvas id="reel"></canvas><button id="skip">Skip</button></dialog>
+
+<script src="word.js"></script><script src="art.js"></script><script src="man.js"></script><script src="world.js"></script><script src="intro.js"></script>
+<script src="site.js"></script>
+</body>
+</html>

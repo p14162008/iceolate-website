@@ -1,0 +1,118 @@
+// The one on the peak. He is a painting (hero.webp); this moves it without losing a line: cloth and hair travel in waves over a fine mesh,
+// light runs through the cracks in his coat, and nothing that comes for him arrives. It stops, and then it breaks.
+(function (root) {
+  // the mesh over the painting: where (2), and how much this spot belongs to the scarf, the coat, the hair, the loose ice (4), 0 to 1
+  function build() { const M = root.HEROMAP, B = Uint8Array.from(atob(M.d), c => c.charCodeAt(0)), V = [], X = []; for (let y = 0; y <= M.ny; y++) for (let x = 0; x <= M.nx; x++) { const i = (y * (M.nx + 1) + x) * 4; V.push(x / M.nx * M.w, y / M.ny * M.h, B[i] / 255, B[i + 1] / 255, B[i + 2] / 255, B[i + 3] / 255); } for (let y = 0; y < M.ny; y++) for (let x = 0; x < M.nx; x++) { const a = y * (M.nx + 1) + x, b = a + M.nx + 1; X.push(a, b, a + 1, a + 1, b, b + 1); } return { V: new Float32Array(V), X: new Uint16Array(X), n: X.length }; }
+  // from paint to picture: everything is in the painting's own pixels, y down; his spine is at x 600, his soles at y 2028, his hair at y 16
+  const VSM = `#version 300 es
+precision highp float; layout(location=0) in vec2 a; layout(location=1) in vec4 m; uniform mat4 uVP; uniform vec3 uAt,uRt; uniform float uH,uTm,uGust,uUp; out vec2 uv; out vec2 px; out float cloth;
+void main(){ vec2 p=a; float t=uTm, g=uGust; float hi=step(.5,m.x), s=hi>.5?m.x*2.-1.:m.x*2.; float rt=step(.5,m.y), c=rt>.5?m.y*2.-1.:m.y*2.;
+ // the scarf: a slow wave that grows as it leaves him, with a quicker one riding on it
+ float am=(9.+62.*g)*pow(s,1.25), ph=s*6.6-t*(2.0+2.5*g)+(1.-hi)*2.2; p.y+=am*(sin(ph)+.34*sin(ph*2.13+1.)+.12*sin(ph*4.7+a.y*.02))-(70.*uUp+16.*g)*s*s; p.x+=am*.30*cos(ph)-am*am*.0011; 
+ // the coat: heavier, later, the right side freer than the left
+ float ac=(rt>.5?5.+26.*g:3.+15.*g)*pow(c,1.15), pc=c*4.2-t*(1.8+1.9*g)+a.x*.0022+(1.-rt)*1.4; p.y+=ac*sin(pc)*.85-26.*uUp*c*c*rt; p.x+=ac*(.62*sin(pc+1.25)+.25*sin(pc*2.3))+uUp*c*c*(rt>.5?18.:-14.);
+ p+=m.z*(1.6+5.6*g)*vec2(sin(t*4.6+a.y*.045)+.5*sin(t*8.1+a.x*.05),.6*sin(t*5.3+a.x*.06)-1.6*uUp);
+ // chips of ice drift where they are
+ vec2 cell=floor(a/92.); float r=fract(sin(dot(cell,vec2(12.99,78.23)))*43758.5); p+=m.w*vec2(9.*sin(t*.9+r*20.),12.*cos(t*.7+r*31.))*(.5+g);
+ // he breathes
+ float br=sin(t*1.25); p.x+=(a.x-600.)*.0042*br*exp(-pow((a.y-430.)/230.,2.)); p.y-=2.6*br*smoothstep(900.,260.,a.y);
+ uv=vec2(a.x/1664.,a.y/2080.); px=a; cloth=max(s,c); float k=uH/2010.; vec3 P=uAt+uRt*(p.x-600.)*k+vec3(0.,1.,0.)*(2028.-p.y)*k; gl_Position=uVP*vec4(P,1.); }`;
+  const FSM = (NOISE, ENV, live) => `#version 300 es
+precision highp float; in vec2 uv,px; in float cloth; out vec4 o; uniform sampler2D uImg; uniform float uTm,uAura,uFig,uGlow,uEye;` + ENV + (live ? `
+uniform sampler2D uImg2; uniform float uMix;
+vec4 plate(sampler2D s,vec2 p){ if(p.x<.004||p.x>.996||p.y<.004||p.y>.996) return vec4(0.); vec2 q=vec2(p.x*.5,p.y); float a=smoothstep(.03,.97,texture(s,q+vec2(.5,0.)).r); return vec4(texture(s,q).rgb*a,a); }
+vec4 pic(vec2 p){ vec4 a=plate(uImg,p); if(uMix>0.) a=mix(a,plate(uImg2,p),uMix); return a; }` : `
+vec4 pic(vec2 p){ return texture(uImg,p); }`) + `
+// the picture is graded at the very end; this undoes that beforehand, so the painting comes out as it was painted
+vec3 back(vec3 y){ y=clamp(y,0.,.955); vec3 s=y; for(int i=0;i<3;i++){ vec3 f=.45*s+.55*s*s*(3.-2.*s)-y, d=.45+3.3*s*(1.-s); s-=f/d; } s=pow(clamp(s,0.,1.),vec3(2.2)); s=min(s,vec3(.90)); vec3 A=2.43*s-2.51,B=.59*s-.03,C=.14*s; vec3 x=(-B-sqrt(max(B*B-4.*A*C,0.)))/(2.*A); return (max(x,0.)+.0016)/1.18; }
+void main(){ vec4 t=pic(uv); float a=t.a; if(a<.012) discard; vec3 d=t.rgb/max(a,.001); float bl=d.b-d.r, mx=d.b;
+ bool body=px.x>270.&&px.x<812.&&px.y>300.&&px.y<1440.&&!(px.x>720.&&px.y>960.); float cr=body?smoothstep(.10,.34,bl)*smoothstep(.30,.72,mx):0.; bool ice=px.x>842.&&px.x<1075.&&px.y>655.&&px.y<1075.; float ih=ice?smoothstep(.10,.42,bl)*smoothstep(.25,.85,mx):0.;
+ float sc=smoothstep(.02,.10,bl)*smoothstep(.30,.55,mx)*step(150.,px.y)*((px.x>820.&&px.y<900.&&!ice)||(px.y<325.&&px.x>440.)?1.:0.); d=mix(d,d*vec3(.80,1.05,1.13)+vec3(0.,.010,.022),sc);   // the scarf a touch icier
+ vec3 c=back(d); c*=mix(vec3(.66,.75,.92),vec3(1.02,1.06,1.10),clamp(uRing+uAura*.35,0.,1.));
+ vec2 q=vec2(1./1664.,1./2080.); float e=0.; e+=pic(uv+q*vec2(9.,0.)).a; e+=pic(uv+q*vec2(-9.,0.)).a; e+=pic(uv+q*vec2(0.,-9.)).a; e+=pic(uv+q*vec2(6.,-6.)).a; float rim=clamp(1.-e*.25,0.,1.)*a; c+=rim*(uRing*vec3(.10,.62,1.02)+uAura*vec3(.02,.12,.22)+uEye*vec3(.10,.40,.66))*(.35+.65*smoothstep(.0,.5,mx));
+ // light travels out through the cracks from between his shoulder blades
+ float r=length(px-vec2(598.,392.))/1150.; float w1=fract(uTm*.21), w2=fract(uTm*.21+.5); float pulse=exp(-pow((r-w1*1.35)*9.,2.))*(1.-w1)+.7*exp(-pow((r-w2*1.35)*9.,2.))*(1.-w2); float heart=exp(-r*r*90.)*(.6+.4*sin(uTm*2.6)); vec3 lc=vec3(.20,.82,1.45); c+=cr*lc*(.20+uGlow*(.55+2.6*pulse+1.3*heart)); c+=ih*lc*(.10+uGlow*(.34+.22*sin(uTm*1.9+px.y*.02)));
+ c+=sc*cloth*uRing*vec3(.02,.10,.15); o=vec4(c*a,a)*uFig; if(uFig>.99&&a>.6) gl_FragDepth=gl_FragCoord.z; else gl_FragDepth=min(gl_FragCoord.z+.00002,1.); }`;
+  // the filmed plates of him are a flat picture with real movement in it, so this one only has to stand in the right place
+  const VSL = `#version 300 es
+precision highp float; layout(location=0) in vec2 a; uniform mat4 uVP; uniform vec3 uAt,uRt; uniform float uH,uTm; out vec2 uv; out vec2 px; out float cloth; void main(){ uv=vec2(a.x*.5+.5,.5-a.y*.5); px=uv*vec2(1840.,2300.)-vec2(50.,140.); cloth=smoothstep(760.,1100.,px.x)*step(px.y,900.); float k=uH/2010.; vec3 P=uAt+uRt*(px.x-600.)*k+vec3(0.,1.,0.)*(2028.-px.y+7.*sin(uTm*1.1))*k; gl_Position=uVP*vec4(P,1.); }`;
+  // you never see his eyes. When he looks at something, you see the light of them
+  const VSE = `#version 300 es
+precision highp float; layout(location=0) in vec2 a; uniform mat4 uVP; uniform vec3 uAt,uRt; uniform float uH,uTm; out vec2 q; void main(){ q=a; float k=uH/2010.; vec2 p=vec2(733.,152.)+a*vec2(560.,-230.); gl_Position=uVP*vec4(uAt+uRt*(p.x-600.)*k+vec3(0.,1.,0.)*(2028.-p.y+7.*sin(uTm*1.1))*k,1.); }`;
+  const FSE = `#version 300 es
+precision highp float; in vec2 q; out vec4 o; uniform float uEye,uTm; void main(){ vec2 p=q*vec2(560.,230.); float r=length(p); float side=smoothstep(-14.,26.,p.x); float core=exp(-r*.085)*1.5+exp(-r*.026)*.30; float streak=exp(-abs(p.y)*.30)*exp(-abs(p.x-20.)*.0085)*.85; float wisp=exp(-abs(p.y+6.*sin(p.x*.02-uTm*3.)-p.x*.05)*.12)*smoothstep(0.,60.,p.x)*exp(-p.x*.010)*.35; float g=(core+streak+wisp)*mix(.25,1.,side)*uEye*smoothstep(1.,.55,max(abs(q.x),abs(q.y))); o=vec4(vec3(.36,1.02,1.65)*g,clamp(g*.6,0.,1.)); }`;
+  // cold is heavy: it pours off him and falls away with the wind
+  const VSC = `#version 300 es
+precision highp float; layout(location=0) in vec2 a; uniform mat4 uVP; uniform vec3 uAt,uRt; uniform float uH,uBack; out vec2 q; void main(){ q=vec2(a.x*1.5+.45,a.y*.95+.12); vec3 P=uAt+uRt*q.x*uH+vec3(0.,1.,0.)*q.y*uH+normalize(cross(uRt,vec3(0.,1.,0.)))*uBack; gl_Position=uVP*vec4(P,1.); }`;
+  const FSC = NOISE => `#version 300 es
+precision highp float; in vec2 q; out vec4 o; uniform float uTm,uCold,uRing,uBack;` + NOISE + ` void main(){ float t=uTm; vec2 p=q; float drop=.80-p.y; vec2 w=vec2(p.x-.10-drop*drop*.42,p.y); float body=exp(-pow(abs(w.x)/(.10+.44*max(drop,0.)),2.))*.85; float n=fbm(vec3(p.x*2.6-t*.55,p.y*2.2+t*.62,t*.10+uBack*7.)); float m=fbm(vec3(p.x*6.5-t*1.0+n*1.4,p.y*4.6+t*1.05,t*.2+3.)); float a=smoothstep(.26,1.02,n*.62+m*.50)*body*smoothstep(.86,.45,p.y)*smoothstep(-.83,-.35,p.y)*smoothstep(1.95,1.2,p.x)*smoothstep(-1.05,-.5,p.x); a*=uCold*(uBack>0.?smoothstep(.34,.02,p.y+.25*(n-.5)):1.); vec3 c=mix(vec3(.13,.24,.40),vec3(.20,.62,.95),uRing*.7)*(.55+.9*m); o=vec4(c*a*.50,a*.34); }`;
+  // the cold that burns off him: tongues of it climb his outline and lean with the wind
+  const VSA = `#version 300 es
+precision highp float; in vec2 a; uniform mat4 uVP; uniform vec3 uAt,uRt; uniform float uH; out vec2 q; void main(){ q=vec2(a.x*1.5,a.y*1.25+.62); gl_Position=uVP*vec4(uAt+uRt*q.x*uH+vec3(0.,1.,0.)*q.y*uH-vec3(0.,0.,.02),1.); }`;
+  const FSA = NOISE => `#version 300 es
+precision highp float; in vec2 q; out vec4 o; uniform float uTm,uAura,uGust,uUp,uBurst;` + NOISE + `
+float cap(vec2 p,vec2 a,vec2 b,float r0,float r1){ vec2 k=b-a; float h=clamp(dot(p-a,k)/dot(k,k),0.,1.); return length(p-a-k*h)-mix(r0,r1,h); }
+void main(){ vec2 p=q; float lift=max(p.y,0.); p.x-=(.10+.30*uGust)*lift*lift*.35; float t=uTm; vec2 w=vec2(n3(vec3(p*3.2-vec2(0.,t*1.5),t*.35)),n3(vec3(p*3.2-vec2(4.,t*1.5),t*.35+7.)))-.5; vec2 z=p+w*(.10+.22*smoothstep(.0,1.3,p.y)); float d=min(cap(z,vec2(.02,.06),vec2(.0,.80),.040,.115),cap(z,vec2(0.,.80),vec2(0.,.95),.10,.055)); d=max(d,0.);
+ vec2 y=vec2(z.x*5.2,z.y*1.9-t*2.3); y+=.75*(vec2(n3(vec3(y*1.3,t*.6)),n3(vec3(y*1.3+5.,t*.6)))-.5); float f=n3(vec3(y,t*.45)), g=n3(vec3(y*2.4+3.,t*.7+5.)), h=n3(vec3(y*5.3,t+2.)), h2=n3(vec3(y*vec2(13.,5.),t*1.3)); float reach=.12+.24*uAura+.34*uBurst; float n=f*.55+g*.29+h*.16; float lim=reach*(.12+1.9*n*n*(.5+.8*smoothstep(0.,1.1,p.y))); float x=d/max(lim,.01); float ed=exp(-pow((x-.88)*3.6,2.)); float r1=pow(1.-abs(g*2.-1.),5.), r3=pow(1.-abs(h2*2.-1.),4.); float in_=smoothstep(1.15,.55,x); float th=in_*(r1*.75+r3*.55*g+.10)+ed*(.20+.9*r3)*h*1.6; float haze=exp(-d*3.6); float top=smoothstep(1.85,1.0,q.y)*smoothstep(-.42,.10,q.y)*smoothstep(1.48,1.05,abs(q.x)); float hot=th*th; vec3 c=th*vec3(.010,.085,.230)+hot*vec3(.030,.220,.440)+haze*vec3(.002,.018,.052); c+=uBurst*(hot*vec3(.10,.40,.58)+haze*vec3(.004,.030,.07)); c*=smoothstep(.10,.75,uAura)*.6+.4;
+ float dark=exp(-d*1.9)*smoothstep(1.85,.7,q.y)*smoothstep(-.42,.25,q.y)*smoothstep(1.48,.7,abs(q.x)); c*=top*uAura*.92; o=vec4(c,clamp(max(dark*.62*uAura,max(c.g,c.b)*.8),0.,.92)); }`;
+  // what comes for him. Forty shards of ice, and any a visitor throws. Each flies in, stops dead at arm's length, hangs there without weight, and later bursts.
+  const SPEAR = `uniform vec3 uCen; uniform float uIn,uBreak,uTm; uniform vec4 uU[6];
+vec4 h4(float i){ return fract(sin(vec4(i*12.9898,i*78.233,i*37.719,i*93.17)+2.3)*43758.5453); }
+// where shard i is, which way it points, how big it is, how long since it stopped (x), since it broke (y), and how fast it is going (z)
+void spear(int id,out vec3 pos,out vec3 ax,out float L,out vec3 age){ float i=float(id); vec4 h=h4(i+1.); if(id<40){ float z=mix(-.80,.14,fract(i*.7548777+.13)), a=i*2.39996+h.x*.5; float q=sqrt(max(0.,1.-z*z)); vec3 d=normalize(vec3(cos(a)*q,sin(a)*q*.92+.06,z)); float R=.64+.40*h.y; float t0=h.z*.34, s=clamp((uIn-t0)/.66,0.,1.); float e=s*s*(.35+.65*s); pos=uCen+d*(R+17.*(1.-e)); vec3 off=(h4(i+50.).xyz-.5)*.16; ax=normalize(-d+off); L=(uIn<=.001)?0.:.19+.22*h.w*h.w; age=vec3(s>=1.?(uIn-(t0+.66))*1.6+.02:-1.,uBreak<0.?-1.:uBreak-.10*h.x,s<1.?s:0.); }
+ else { vec4 u=uU[id-40]; vec3 d=normalize(u.xyz); float s=clamp(u.w/.40,0.,1.); pos=uCen+d*(.66+9.*(1.-s*s)); ax=-d; L=u.w<0.?0.:.27; age=vec3(u.w-.40,u.w-1.35,s<1.?s:0.); }
+ float held=max(age.x,0.); if(held>0.) pos+=.016*sin(vec3(1.1,.9,1.3)*uTm+i*2.)*smoothstep(0.,.5,held)-ax*.018*exp(-held*16.)*sin(held*60.); }
+mat3 frame(vec3 x,float a){ vec3 u=normalize(cross(x,abs(x.y)>.9?vec3(1.,0.,0.):vec3(0.,1.,0.))), v=cross(x,u); float c=cos(a), s=sin(a); return mat3(u*c+v*s,x,v*c-u*s); }`;
+  // the shards: grown, not cut. Three shapes, each a long uneven crystal with smaller ones on its shoulders and a snapped-off back
+  function shards() { let z = 41; const r = () => (z = (z * 16807) % 2147483647) / 2147483647, V = [], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], nrm = a => { const l = Math.hypot(...a) || 1; return a.map(v => v / l); }, cr = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+    const face = (kind, a, b, c) => { const n = nrm(cr(sub(b, a), sub(c, a))), sd = r(), m = [0, 1, 2].map(i => (a[i] + b[i] + c[i]) / 3); [a, b, c].forEach((p, i) => V.push(...p, ...n, ...m, i === 0 ? 1 : 0, i === 1 ? 1 : 0, sd, kind)); };
+    const crystal = (kind, base, dir, len, rad, N) => { const y = nrm(dir), u = nrm(cr(y, Math.abs(y[1]) > .9 ? [1, 0, 0] : [0, 1, 0])), w = cr(y, u), sides = Array.from({ length: N }, (_, j) => [(j + (r() - .5) * .75) / N * 6.283, .62 + r() * .6]), prof = [[1, 0], [.72, .30], [.30, .66], [-.12, .92], [-.52, 1], [-.86, .84]], rings = prof.map(([t, q], i) => sides.map(([a, k]) => { const a2 = a + t * .22 + (r() - .5) * .16, q2 = q * k * rad * (1 + (r() - .5) * (i > 3 ? .34 : .16)), t2 = i === 0 ? 1 : t + (r() - .5) * (i === 5 ? .42 : .15), cx = .10 * rad * Math.sin(t * 3 + kind), P = Math.cos(a2) * q2 + cx, Q = Math.sin(a2) * q2; return base.map((b, m) => b + y[m] * t2 * len + u[m] * P + w[m] * Q); })), back = base.map((b, m) => b - y[m] * len * .70); for (let i = 1; i < rings.length; i++) for (let j = 0; j < N; j++) { const k = (j + 1) % N, a = rings[i - 1][j], b = rings[i - 1][k], c = rings[i][j], d = rings[i][k]; if (i === 1) face(kind, a, d, c); else if (r() < .5) { face(kind, a, d, c); face(kind, a, b, d); } else { face(kind, a, b, c); face(kind, b, d, c); } } for (let j = 0; j < N; j++) face(kind, back, rings[5][j], rings[5][(j + 1) % N]); };
+    for (let k = 0; k < 3; k++) { crystal(k, [0, 0, 0], [0, 1, 0], 1, 1, 6 + k); const n = 2 + k; for (let i = 0; i < n; i++) { const a = (i + r() * .6) / n * 6.283, q = .55 + r() * .25; crystal(k, [Math.cos(a) * q, -.30 - r() * .42, Math.sin(a) * q], [Math.cos(a) * (1.6 + r() * 1.6), 1, Math.sin(a) * (1.6 + r() * 1.6)], .20 + r() * .26, .30 + r() * .26, 5); } }
+    return new Float32Array(V); }
+  const VSP = `#version 300 es
+precision highp float; layout(location=0) in vec3 p; layout(location=1) in vec3 n; layout(location=2) in vec3 m; layout(location=3) in vec4 s; uniform mat4 uVP; ${SPEAR} out vec3 P,N,Q; out vec3 B; flat out vec4 I; flat out vec3 J;
+void main(){ vec3 c,x; float L; vec3 g; spear(gl_InstanceID,c,x,L,g); vec4 h=h4(float(gl_InstanceID)+9.); if(abs(float(gl_InstanceID%3)-s.w)>.5||L<=0.||g.y>.9){ gl_Position=vec4(2.,2.,2.,1.); return; }
+ float thin=mix(.090,.135,h.x), brk=max(g.y,0.); mat3 F=frame(x,h.y*6.283+max(g.x,0.)*.22*(h.z>.5?1.:-1.)); vec3 q=p, nn=n; if(brk>0.){ vec4 f=fract(sin(s.z*vec4(912.7,411.3,177.9,683.1))*43758.5); float k=1.-smoothstep(0.,.85,brk); q=m+(p-m)*k; float a=brk*(f.x-.5)*16.; vec3 ax2=normalize(f.yzw-.5+1e-3); q=m+(q-m)*cos(a)+cross(ax2,q-m)*sin(a)+ax2*dot(ax2,q-m)*(1.-cos(a)); nn=n*cos(a)+cross(ax2,n)*sin(a)+ax2*dot(ax2,n)*(1.-cos(a)); vec3 v=vec3(m.x*5.+(f.y-.5)*9.,-6.-9.*f.z,m.z*5.+(f.w-.5)*9.); q+=v*(1.-exp(-brk*2.6))/2.6; }
+ float st=1.+2.2*g.z*g.z; vec3 w=c+F*(vec3(q.x*thin,(q.y-1.)*(q.y<1.&&g.z>0.?st:1.),q.z*thin)*L*1.25); P=w; N=normalize(F*vec3(nn.x/thin,nn.y,nn.z/thin)); Q=vec3(p.x*thin*4.,p.y,p.z*thin*4.)+float(gl_InstanceID)*3.7; B=vec3(s.xy,1.-s.x-s.y); I=vec4(s.z,p.y,g.z,h.w); J=vec3(g.x,g.y,L); gl_Position=uVP*vec4(w,1.); }`;
+  // ice you can see through: it bends what is behind it, holds cracks and cloudy white inside, and is rough and frosted where it snapped
+  const FSP = (NOISE, ENV, lite) => (lite ? x => x.replace('i<3;i++){ vec3 q=Q+T', 'i<2;i++){ vec3 q=Q+T').replace('vec3(n3(Q*23.),n3(Q*23.+5.),n3(Q*23.+11.))-.5', 'g1.zxy*.8').replace('smoothstep(.80,.86,n3((Q+T*.06)*46.))*.5', '0.').replace('env(P,T)*vec3(.10,.17,.24)', 'vec3(.004,.010,.022)').replace('vec3(texture(uScn,uv+of*.94).r,texture(uScn,uv+of).g,texture(uScn,uv+of*1.07).b)', 'texture(uScn,uv+of).rgb').replace('fbm((Q+T*.10)*vec3(3.2,1.5,3.2))', 'n3((Q+T*.10)*vec3(4.2,2.,4.2))*.62+.18') : x => x)(`#version 300 es
+precision highp float; in vec3 P,N,Q,B; flat in vec4 I; flat in vec3 J; out vec4 o; uniform sampler2D uScn; uniform vec2 uRes; uniform mat4 uVP; uniform vec3 uCen; uniform float uStrain;` + NOISE + ENV + `
+void main(){ vec3 V=normalize(uCam-P), n=normalize(N); if(dot(n,V)<0.) n=-n; vec3 g1=vec3(n3(Q*5.),n3(Q*5.+9.),n3(Q*5.+17.))-.5, g2=vec3(n3(Q*23.),n3(Q*23.+5.),n3(Q*23.+11.))-.5; float back=smoothstep(-.15,-.95,I.y); vec3 ns=normalize(n+g1*.30+g2*(.07+.35*back));
+ float nv=max(dot(ns,V),0.), F=.035+.965*pow(1.-nv,5.); vec2 uv=gl_FragCoord.xy/uRes; vec4 c0=uVP*vec4(P,1.), c1=uVP*vec4(P-ns*.16*(1.-.4*nv),1.); vec2 of=(c1.xy/c1.w-c0.xy/c0.w)*.5; vec3 bg=vec3(texture(uScn,uv+of*.94).r,texture(uScn,uv+of).g,texture(uScn,uv+of*1.07).b);
+ vec3 T=refract(-V,ns,.763); float body=.5+.5*nv; vec3 c=bg*mix(vec3(.80,.92,1.),vec3(.30,.60,.86),body)*1.15+env(P,T)*vec3(.10,.17,.24);
+ // inside: sheets of old fracture, a cloudy heart, bubbles
+ float sh=0.; for(int i=0;i<3;i++){ vec3 q=Q+T*(.05+.09*float(i)); float v=n3(q*vec3(7.,2.6,7.)+float(i)*13.); sh+=pow(1.-abs(v*2.-1.),22.)*(1.-.22*float(i)); } float milk=smoothstep(.46,.80,fbm((Q+T*.10)*vec3(3.2,1.5,3.2)))*(.35+.65*back); float bub=smoothstep(.80,.86,n3((Q+T*.06)*46.))*.5;
+ vec3 key=normalize(vec3(-.55,.72,.42)), H=normalize(key+V); vec3 Lh=uCen-P; float dh=length(Lh); Lh/=dh; float kd=max(dot(ns,key),0.), self=max(dot(n,Lh),0.)*.6+.4*pow(max(dot(-V,Lh)*.5+.5,0.),2.);
+ vec3 lit=vec3(.10,.17,.25)*(.25+kd)+vec3(.02,.13,.26)*self*exp(-dh*.7)*(1.+3.*uRing); c+=lit*(sh*2.1+milk*.75+bub); c=mix(c,lit*1.9+vec3(.012,.022,.034),clamp(back*(.42+.5*n3(Q*15.)),0.,.86));
+ // outside: the sky and the ring on its skin, hard points of light
+ vec3 R=reflect(-V,ns); c+=env(P,R)*F*1.7+vec3(.55,.80,1.)*F*.075; float sp=pow(max(dot(ns,H),0.),260.)*3.2+pow(max(dot(normalize(n+g2*.5),H),0.),60.)*.20; c+=sp*vec3(.80,.94,1.1)*(1.-back*.7);
+ vec3 L2=uHalo-P; float d2=length(L2); L2/=d2; c+=uRing*exp(-max(d2-1.,0.)*.5)*(pow(max(dot(ns,normalize(L2+V)),0.),40.)*vec3(.5,1.1,1.5)+vec3(.02,.13,.24)*(sh+milk*.6+.25));
+ // worn edges, brighter where they are sharp, broken up so they never read as a drawn line
+ float w=min(min(B.x,B.y),B.z), fw=fwidth(w); float e=(1.-smoothstep(fw*.3,fw*1.7,w))*smoothstep(.36,.72,n3(Q*9.+3.)); c+=e*vec3(.26,.42,.56)*(.10+.65*kd+.4*uRing);
+ // about to give way: the cracks inside fill with light
+ float cr=pow(1.-abs(n3(Q*vec3(9.,5.,9.)+31.)*2.-1.),16.)+sh; c+=uStrain*vec3(.16,.72,1.30)*(cr*.55+.02); if(J.y>0.) c+=vec3(.25,.75,1.1)*exp(-J.y*7.)*.12;
+ o=vec4(c,1.); }`);
+  // the cold it drags behind it, still hanging there after it has stopped
+  const VST = `#version 300 es
+precision highp float; layout(location=0) in vec2 a; uniform mat4 uVP; uniform vec3 uCam; ${SPEAR} out vec2 q; out float k,sd; void main(){ vec3 c,x; float L; vec3 g; spear(gl_InstanceID,c,x,L,g); float t=a.x*.5+.5, len=L*(3.2+5.5*g.z), hold=g.x>0.?exp(-g.x*1.15):1.; if(g.y>0.) hold*=exp(-g.y*7.); k=L<=0.?0.:hold*(g.z>0.?.35+.65*g.z:1.); vec3 p=c-x*(L*.35+t*len*1.3); vec3 sd3=normalize(cross(x,uCam-p)); float w=L*(.10+.34*t)*(1.+max(g.x,0.)*.7); q=vec2(t,a.y); sd=float(gl_InstanceID)*7.3; gl_Position=k<=.004?vec4(2.,2.,2.,1.):uVP*vec4(p+sd3*a.y*w,1.); }`;
+  const FST = NOISE => `#version 300 es
+precision highp float; in vec2 q; in float k,sd; out vec4 o; uniform float uTm;` + NOISE + ` void main(){ float n=fbm(vec3(q.x*5.+sd,q.y*1.6,uTm*.35+sd)), m=fbm(vec3(q.x*13.+sd,q.y*3.,uTm*.5)); float a=smoothstep(1.,.1,abs(q.y))*smoothstep(0.,.10,q.x)*pow(1.-q.x,1.6)*smoothstep(.34,.78,n*.7+m*.45); o=vec4(vec3(.22,.36,.50)*a*k*.55,a*k*.30); }`;
+  // where it stopped, the air itself has cracked
+  const VSK = `#version 300 es
+precision highp float; layout(location=0) in vec2 a; uniform mat4 uVP; ${SPEAR} out vec2 q; out vec2 k; out float sd; void main(){ vec3 c,x; float L; vec3 g; spear(gl_InstanceID,c,x,L,g); mat3 F=frame(normalize(uCen-c),float(gl_InstanceID)*1.7); float hs=fract(float(gl_InstanceID)*.37), z=(L<=0.||g.x<0.)?0.:(.15+.13*hs)*(1.+max(g.y,0.)*2.6); q=a; float n=max(g.x,0.); k=vec2(1.-exp(-n*14.),(.34+1.3*exp(-n*5.)+1.6*uStr*0.+2.2*exp(-abs(g.y)*9.)*step(0.,g.y))*exp(-max(g.y,0.)*4.2)); sd=float(gl_InstanceID); gl_Position=z<=0.?vec4(2.,2.,2.,1.):uVP*vec4(c+F[0]*a.x*z+F[2]*a.y*z,1.); }`.replace('+1.6*uStr*0.', '');
+  // drawn once when the page starts, four different ones on one sheet, then only looked up
+  const FSB = `#version 300 es
+precision highp float; in vec2 uv; out vec4 o; void main(){ vec2 cell=floor(uv*2.), q=(fract(uv*2.)*2.-1.)*1.02; float sd=1.+cell.x*5.3+cell.y*11.9, r=length(q);
+#define h2(p) fract(sin(vec2(dot(p,vec2(127.1,311.7)),dot(p,vec2(269.5,183.3)))+sd*3.1)*43758.5)
+ vec2 d0=q/max(r,1e-3); vec2 u=d0*pow(r,.62)*3.6; vec2 n=floor(u), f=fract(u), mg=vec2(0.), mr=vec2(0.); float md=8.; for(int j=-1;j<2;j++) for(int i=-1;i<2;i++){ vec2 g=vec2(float(i),float(j)), v=g+h2((n+g))-f; float d=dot(v,v); if(d<md){ md=d; mr=v; mg=g; } } md=8.; vec2 nr=vec2(1.,0.); for(int j=-2;j<3;j++) for(int i=-2;i<3;i++){ vec2 g=mg+vec2(float(i),float(j)), v=g+h2((n+g))-f; if(dot(mr-v,mr-v)>1e-4){ float d=dot(.5*(mr+v),normalize(v-mr)); if(d<md){ md=d; nr=normalize(v-mr); } } }
+ float radial=abs(dot(vec2(-nr.y,nr.x),d0)); float keep=smoothstep(.45,.85,radial)+.45*step(.62,h2((n+mg+7.)).x); float w=mix(.055,.020,r); float m=smoothstep(w,0.,md)*keep; float fc=.05*step(.55,h2((n+mg)).y)*smoothstep(.9,.2,r); float edge=smoothstep(1.,.30,r+.35*(h2((n+mg)).x-.5)); o=vec4(clamp((m*.95+fc)*edge,0.,1.)); }`;
+  const FSK = `#version 300 es
+precision highp float; in vec2 q; in vec2 k; in float sd; out vec4 o; uniform sampler2D uCrk; void main(){ float r=length(q); if(r>1.) discard; vec2 c=vec2(mod(sd,2.),mod(floor(sd*.5),2.)); float m=texture(uCrk,(c+.5+q*.49)*.5).r; float open=smoothstep(k.x*1.02,k.x*.7,r); float g=(m*open+exp(-r*15.)*.9+exp(-r*3.)*.055)*k.y; o=vec4(vec3(.24,.52,.74)*g,clamp(g*.6,0.,1.)); }`;
+  // what is left of it: dust that hangs, turns and catches the light
+  const VSD = `#version 300 es
+precision highp float; layout(location=0) in vec2 c; layout(location=1) in vec4 a; uniform mat4 uVP; uniform vec3 uCam; uniform vec2 uRes; ${SPEAR} out vec2 q; out float k; flat out float rr;
+void main(){ int id=gl_InstanceID%46; vec3 p,x; float L; vec3 g; spear(id,p,x,L,g); q=c; rr=a.w; k=0.; if(L<=0.||g.y<=0.||g.y>3.4){ gl_Position=vec4(2.,2.,2.,1.); return; } float t=g.y; vec3 r=a.xyz*2.-1.; vec3 v=-x*(1.5+3.2*a.w)+r*(1.1+1.4*a.x); vec3 w=p-x*a.y*L*1.6+r*.02+v*(1.-exp(-t*2.6))/2.6+vec3(.10*t,-.10*t*t,.0)+.05*sin(vec3(3.,4.,5.)*t+a.xyz*20.); vec4 e=uVP*vec4(w,1.); float z=(.0035+.014*a.w*a.w*a.w)*(1.-t/3.4); float px=z*uRes.y/max(e.w,.1); e.xy+=c*max(px,1.1)/uRes*2.*e.w; gl_Position=e; k=min(1.,px/1.1+.2)*(1.-t/3.4)*(.35+.65*pow(.5+.5*sin(t*(9.+14.*a.x)+a.y*30.),3.))*(1.+3.*exp(-t*7.)); }`;
+  const FSD = `#version 300 es
+precision highp float; in vec2 q; in float k; flat in float rr; out vec4 o; void main(){ vec2 p=abs(q); float d=p.x*(1.+rr)+p.y; float a=smoothstep(1.,.2,d)+.35*exp(-dot(q,q)*5.); o=vec4(mix(vec3(.18,.62,1.),vec3(.75,.95,1.1),rr)*a*k*.9,clamp(a*k,0.,1.)); }`;
+  root.MAN = { VSL, VSE, FSE, VSC, FSC, build, VSM, FSM, VSA, FSA, shards, VSP, FSP, VST, FST, VSK, FSK, FSB, VSD, FSD };
+})(typeof globalThis !== 'undefined' ? globalThis : this);
