@@ -99,6 +99,7 @@ section>div{max-width:min(620px,86%)}
 .row button:first-child{background:var(--breath);color:var(--void);border-color:var(--breath)}
 .row button:hover{background:rgba(127,214,255,.2)}.row button:first-child:hover{background:var(--snow)}
 footer{display:flex;flex-wrap:wrap;gap:8px 28px;justify-content:space-between;margin-top:18vh;padding:22px 0 calc(24px + env(safe-area-inset-bottom,0px));color:var(--dim);font-size:16px}
+#glance{position:fixed;inset:0;width:100%;height:100%;z-index:15;pointer-events:none;background:#02040b}#glance[hidden]{display:none}
 #film{position:fixed;inset:0;z-index:20;background:var(--void);border:0;margin:0;padding:0;width:100%;height:100%;max-width:none;max-height:none;overflow:hidden}
 #film canvas{width:100%;height:100%;display:block}
 #skip{position:absolute;right:var(--g);bottom:calc(20px + env(safe-area-inset-bottom,0px));color:var(--dim)}
@@ -106,9 +107,10 @@ footer{display:flex;flex-wrap:wrap;gap:8px 28px;justify-content:space-between;ma
 <section id="end" data-k><div><h2>Nothing reaches you up here.</h2><p id="try">Go on, try. Click or tap anywhere.</p><div class="row"><button id="play">Play the intro</button><button id="throw">Throw some ice</button><button id="again">Climb it again</button></div>
 <footer><span>© 2026 Iceolate Interactive</span><span>Made in Canada, somewhere cold.</span></footer></div></section>
 </main>
+<canvas id="glance" aria-hidden="true" hidden></canvas>
 <dialog id="film" aria-label="The Iceolate intro"><canvas id="reel"></canvas><button id="skip">Skip</button></dialog>
 
-<script src="word.js"></script><script src="art.js"></script><script src="man.js?14"></script><script src="world.js?14"></script><script src="eye.js?14"></script><script src="intro.js?14"></script>
-<script src="site.js?14"></script>
+<script src="word.js"></script><script src="art.js"></script><script src="man.js?15"></script><script src="world.js?15"></script><script src="eye.js?15"></script><script src="intro.js?15"></script>
+<script src="site.js?15"></script>
 </body>
 </html>
