@@ -91,7 +91,8 @@
   const GE = 2.0, ge = $('glance'), gend = () => { gl = 99; ge.hidden = true; }; function glance(dt) {
     if (gl > 90 || !W || calm.matches) { if (gl < 90) gl = 99; return false; }
     if (gl < 0) { if (v > 3.3) return gend(), false; if (!gwarm && v > 2.2) { gwarm = true; const k = Math.min(1, 1920 / cv.width); ge.width = Math.round(cv.width * k); ge.height = Math.round(cv.height * k); ICEEYE.warm(ge.getContext('2d'), ge.width, ge.height); } if (!gwarm || him.turning < 1.17 || v < 2.9) return false; gl = 0; cued = true; { const S = scene(0); W.draw(S); const p = I.facing(W); ICEEYE.snap(cv, ge.width, ge.height, p[0], p[1]); } him.hush(); snd.eye(); ge.hidden = false; } else gl += dt;
-    if (gl >= GE || v > 3.5 || v < 2.86) return gend(), false; snd.step(0, 0); ICEEYE.draw(ge.getContext('2d'), ge.width, ge.height, gl, GE); return true; }
+    if (gl >= GE || v > 3.5 || v < 2.86) return gend(), false; snd.step(0, 0); ICEEYE.show(ge.getContext('2d'), ge.width, ge.height, gl, GE); return true; }
+  if (W) setTimeout(() => { if (cv.width > 8) ICEEYE.ready(cv.width, cv.height); }, 2500);
   const man = document.querySelector('#way svg'); let last = 0; function loop(now) {
     requestAnimationFrame(loop); if (playing || document.hidden) { if (document.hidden) him.hush(); last = now; return; } const raw = now - last; if (raw < 13.5 || W && raw < 150 && W.busy()) return; idle += raw / 1000; skip = idle > 45 && !skip; if (skip) return; last = now; const dt = Math.min(.05, raw / 1000), to = place(scrollY); v += (to - v) * (calm.matches ? 1 : 1 - Math.exp(-dt * 5.5)); man.style.top = (1 - v / 6) * 100 + '%'; if (glance(Math.min(.1, raw / 1000))) return;
     wc.fillStyle = `rgba(0,0,0,${dt * .35})`; wc.fillRect(0, 0, 128, 72); if (W) { settle(now); const S = scene(dt); W.draw(S); snd.step(S.wind * (v < 3 ? 1 : .6) * (1 - S.mute), S.aura); words(); if (!root.classList.contains('live')) root.classList.add('live'); }
