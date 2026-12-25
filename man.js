@@ -60,7 +60,7 @@ void main(){ vec2 w=DOM.xy+vec2(uv.x,1.-uv.y)*DOM.zw; float t=uTm, k=clamp(uAura
  // how it moves: up, in wide slow curls with small quick ones inside, drawn in toward the middle as it climbs so it ends in points, and never through him
  float up=560.+620.*k; vec2 q=vec2(w.x/430.,w.y/560.+t*up/560.*.62); vec2 v=vec2(50.+230.*uGust,-up); v+=curl(q,t*.45)*vec2(430.,250.)*(.7+.75*k); v+=curl(q*vec2(2.7,2.5)+9.,t*.8)*vec2(270.,130.)*(.7+.75*k); v+=curl(q*6.1+31.,t*1.3)*vec2(105.,60.)*(.8+.6*k);
  float hi=smoothstep(900.,-500.,w.y); v.x-=(w.x-640.)*(.55+.12*k)*hi; v.y*=mix(1.25,.72,smoothstep(100.,620.,abs(w.x-620.)));
- vec2 g=vec2(sil(w+vec2(26.,0.),4.)-sil(w-vec2(26.,0.),4.),sil(w+vec2(0.,26.),4.)-sil(w-vec2(0.,26.),4.)); v-=g*vec2(620.,260.)*(.6+k); v.y-=2300.*uUp; v.x*=1.-.45*uUp;
+ vec2 g=vec2(sil(w+vec2(26.,0.),4.)-sil(w-vec2(26.,0.),4.),sil(w+vec2(0.,26.),4.)-sil(w-vec2(0.,26.),4.)); v-=g*vec2(620.,260.)*(.6+k); v.y-=2300.*uUp*(.25+1.6*smoothstep(.22,.78,n3(vec3(w.x/88.,w.y/1500.,t*1.3+50.)))); v.x*=1.-.45*uUp;
  vec2 b=(w-v*uDt-DOM.xy)/DOM.zw; b.y=1.-b.y; vec4 a=(b.x<0.||b.x>1.||b.y<0.||b.y>1.)?vec4(0.):texture(uPrev,b);
  // it keeps burning in some places and gutters in others, so it comes in tongues, not as a wall. r: how much fire; g: how fresh; b,a: light and dark that ride along in it, so its streaks bend with it
  float feed=n3(vec3(w.x/105.,w.y/420.+t*1.0,t*1.25)), big=n3(vec3(w.x/330.+4.,w.y/520.+t*.6,t*.7)); feed=smoothstep(.32,.70,feed*.60+big*.46);
